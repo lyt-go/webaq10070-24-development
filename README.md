@@ -61,6 +61,19 @@ npm run build
 | 密钥扫描 | `secrets` | 密钥扫描 | 扫描对象、命中规则、处理方式 |
 | 部署验证 | `deploy` | 部署验证 | 部署环境、验证脚本、通过标记 |
 
+## 补丁批量复查
+
+补丁管理支持勾选**实际选中**的候选补丁发起一批复查，并把复核依据交接给漏洞记录：
+
+1. `/patch` 表格每行有勾选框（`data-testid="patch-select-<id>"`，表头 `patch-select-all`），顶部「批量复查选中补丁（N）」（`start-batch-review`）打开批次确认弹窗（`batch-create-modal`），其中按补丁备注中的 CVE / 漏洞备注中的补丁号锁定原漏洞范围。
+2. 点击「确定批次」（`confirm-create-batch`）才落盘批次并**动态加载**批量核对资源 `src/domain/patch-batch-resource.ts`（Vite 独立 chunk，确定批次前浏览器不请求），随后进入 `/patch/batch/:batchId` 批次工作区（`PatchBatchView.vue`）。
+3. 逐项填写复核结论并「生成复核结果」（`generate-result-<patchId>`）；结果先进入「交接中」（`handover-state`），可「完成交接」（`settle-handover-<patchId>`）或由定时器自动落定。交接提交时重新读取补丁当前状态：若补丁已「已撤回」，判定**交接冲突**（`handover-conflict`），结果作为撤回前真实已办保留并可展开「办理资格依据」（`item-basis-<patchId>`）；否则写入漏洞依据（`PatchEvidence`，含资格快照与回执）。
+4. 「提交一批结果」（`submit-batch-results`）一次性处理所有仍可继续的条目；批次结果把**撤回范围**（`summary-withdrawal`）、**真实已办结果**（`summary-done`）、**退回项**（`summary-returned`）分区列示。
+5. 「再申请退回项」（`reapply-returned`）只纳入未成功交接的退回项，并以 `补丁ID:漏洞ID` 为去重键排除所有已送达依据，新批次页显示排除说明（`reapply-notice`）。
+6. `/vuln` 页顶部「补丁复查依据」面板（`patch-evidence-panel`）按原漏洞范围接收依据，可核对资格依据（`evidence-basis-<evidenceId>`），并按漏洞范围（`confirm-vuln-review-<vulnId>`）或单条依据（`confirm-evidence-<evidenceId>`）确认结果。
+
+批次与依据持久化在 `localStorage` 键 `build-trace-desk:patch-batch-review`；补丁撤回等主数据动作经 `src/api/action-hooks.ts` 钩子调和在途交接，多窗口通过 `storage` 事件实时同步。
+
 ## 约定
 
 - 所有模块共享 `frontend/src/views/WorkbenchView.vue|tsx`，读写统一走

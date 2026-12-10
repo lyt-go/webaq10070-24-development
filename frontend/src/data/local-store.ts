@@ -36,6 +36,12 @@ export function allRows(): Record<string, EntryRow[]> {
   return cache
 }
 
+/** 其它标签页写入主数据后，本窗口重新从 localStorage 装载缓存 */
+export function refreshEntryCache(): Record<string, EntryRow[]> {
+  cache = readStorage()
+  return cache
+}
+
 export function listRows(key: string): EntryRow[] {
   return allRows()[key] ?? []
 }
